@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Daylog</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<meta name="theme-color" content="#0b1220">
+<style>
+  :root{--bg:#0b1220;--card:#131c2e;--line:#22304a;--text:#e6edf7;--mute:#8a9ab5;--accent:#f5a524;--blue:#4f8cff;--good:#34d399}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 50% -200px,#1b2a4a,var(--bg));background-attachment:fixed;color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:88px;min-height:100vh}
+  header{position:sticky;top:0;z-index:5;background:#0b1220e6;backdrop-filter:blur(10px);padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+  .top{display:flex;align-items:center;gap:8px}
+  .top h1{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:0;flex:1}
+  .streak{font-size:13px;color:var(--accent);font-weight:600}
+  .datebar{display:flex;align-items:center;gap:8px;margin-top:6px}
+  .datebar b{font-size:22px;flex:1}
+  .icon{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;width:38px;height:38px;font-size:18px}
+  .pill{background:none;border:1px solid var(--line);color:var(--mute);border-radius:99px;padding:6px 12px;font:inherit;font-size:13px}
+  .bar{height:4px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--good));transition:width .3s}
+  main{padding:12px 16px;max-width:640px;margin:0 auto}
+  .mission{background:linear-gradient(135deg,#1e2d52,#2a1f45);border:1px solid #34467a;border-radius:16px;padding:14px;margin-bottom:12px}
+  .mission small{color:#a9b8e0;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+  .mission p{margin:2px 0 8px;font-weight:600}
+  .mission p:last-child{margin-bottom:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;transition:border-color .2s}
+  .card.now{border-color:var(--accent);box-shadow:0 0 0 3px #f5a52422}
+  .card.done .chip{background:#34d39922;color:var(--good)}
+  .head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .chip{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:#4f8cff22;color:var(--blue)}
+  .now .chip{background:#f5a52422;color:var(--accent)}
+  .tag{font-size:11px;color:var(--mute);margin-left:auto}
+  .q{font-weight:600;margin:0 0 10px}
+  .sub{color:var(--mute);font-size:13px;margin:-6px 0 10px}
+  textarea{width:100%;min-height:72px;resize:none;background:#0d1526;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;outline:none}
+  textarea:focus{border-color:var(--blue)}
+  .prev{margin-top:8px;font-size:13px;color:var(--mute);background:#0d1526;border-left:3px solid var(--line);border-radius:6px;padding:6px 10px;display:flex;gap:8px;align-items:flex-start}
+  .prev span{flex:1}
+  .prev button{background:none;border:0;color:var(--blue);font:inherit;font-size:13px;font-weight:600;padding:0}
+  .warn{background:#f5a52418;border:1px solid #f5a52455;color:#ffd58a;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+  .btns{display:grid;gap:8px}
+  .btn{background:var(--blue);color:#fff;border:0;border-radius:12px;padding:12px;font:inherit;font-weight:600;text-align:left}
+  .btn small{display:block;font-weight:400;opacity:.8}
+  .btn.ghost{background:#0d1526;border:1px solid var(--line)}
+  nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0b1220f2;backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+  nav button{flex:1;background:none;border:0;color:var(--mute);font:inherit;font-size:12px;padding:6px;border-radius:12px}
+  nav button svg{display:block;margin:0 auto 2px;width:22px;height:22px}
+  nav button.on{color:var(--text);background:#ffffff0d}
+  .saved{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#0d1526;border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:12px;color:var(--good);opacity:0;transition:opacity .3s;z-index:9;pointer-events:none}
+  .saved.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Daylog</h1><span class="streak" id="streak"></span></div>
+  <div class="datebar" id="datebar">
+    <button class="icon" id="prevDay" aria-label="Previous day">‹</button>
+    <b id="dateLabel"></b>
+    <button class="pill" id="todayBtn">Today</button>
+    <button class="icon" id="nextDay" aria-label="Next day">›</button>
+  </div>
+  <div class="bar"><i id="progress"></i></div>
+</header>
+<div class="saved" id="saved">Saved</div>
+<main id="main"></main>
+<nav>
+  <button data-tab="day" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Today</button>
+  <button data-tab="game"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>Game</button>
+  <button data-tab="out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 15v4a2 2 0 002 2h10a2 2 0 002-2v-4"/></svg>Share</button>
+</nav>
+<script>
+const DAY = [
+  ['1100','11:00','What am I avoiding right now by doing what I\'m doing?'],
+  ['1330','13:30','If someone filmed the last two hours, what would they conclude I want from my life?'],
+  ['1515','15:15','Am I moving toward the life I hate or the life I want?'],
+  ['1700','17:00','What\'s the most important thing I\'m pretending isn\'t important?'],
+  ['1930','19:30','What did I do today out of identity protection rather than genuine desire?'],
+  ['2100','21:00','When did I feel most alive today? When did I feel most dead?'],
+  ['levers','Evening','Daily levers: what did I move today? What 2-3 actions do I timeblock tomorrow?'],
+];
+// Game = the article's six components. Set once, review monthly (the 1-month project is the clock).
+const GAME = [
+  ['anti','Anti-vision','What\'s at stake','The life I never want to experience again.'],
+  ['vision','Vision','How I win','The ideal life I think I want. It will evolve.'],
+  ['year','1-year goal','The mission','One concrete thing that proves the old pattern is broken.'],
+  ['month','1-month project','The boss fight','What I learn or build this month to move the 1-year goal.'],
+  ['daily','Daily levers','The quests','The repeatable needle-moving tasks.'],
+  ['rules','Constraints','The rules','What I will not sacrifice.'],
+];
+const $ = s => document.querySelector(s);
+const iso = d => d.toLocaleDateString('en-CA'); // YYYY-MM-DD local
+const shift = (s, n) => { const d = new Date(s + 'T12:00'); d.setDate(d.getDate() + n); return iso(d); };
+const load = k => JSON.parse(localStorage.getItem(k) || '{}');
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const short = (s, n = 140) => s.length > n ? s.slice(0, n).trimEnd() + '…' : s;
+let tab = 'day', date = iso(new Date());
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  render(); scrollTo(0, 0);
+});
+$('#prevDay').onclick = () => { date = shift(date, -1); render(); };
+$('#nextDay').onclick = () => { if (date < iso(new Date())) { date = shift(date, 1); render(); } };
+$('#todayBtn').onclick = () => { date = iso(new Date()); render(); };
+
+// Most recent earlier answer to the same question (looks back 60 days).
+function lastAnswer(id, from) {
+  for (let i = 1, d = shift(from, -1); i <= 60; i++, d = shift(d, -1)) {
+    const v = load('day:' + d)[id];
+    if (v && v.trim()) return [d, v.trim()];
+  }
+}
+const nice = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+
+function streak() {
+  let n = 0, d = iso(new Date());
+  if (!Object.values(load('day:' + d)).some(Boolean)) d = shift(d, -1); // today not started yet doesn't break it
+  while (Object.values(load('day:' + d)).some(Boolean)) { n++; d = shift(d, -1); }
+  return n;
+}
+
+function header() {
+  const isToday = date === iso(new Date());
+  $('#datebar').style.display = tab === 'day' ? '' : 'none';
+  $('#dateLabel').textContent = isToday ? 'Today' : nice(date);
+  $('#todayBtn').style.visibility = isToday ? 'hidden' : '';
+  $('#nextDay').disabled = isToday;
+  const e = load('day:' + date), n = DAY.filter(([id]) => e[id]?.trim()).length;
+  $('#progress').style.width = tab === 'day' ? (n / DAY.length * 100) + '%' : '0';
+  const s = streak();
+  $('#streak').textContent = s ? s + '-day streak' : '';
+}
+
+let savedTimer;
+function flash() { $('#saved').classList.add('show'); clearTimeout(savedTimer); savedTimer = setTimeout(() => $('#saved').classList.remove('show'), 900); }
+function grow(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+
+function render() {
+  header();
+  if (tab === 'day') return renderDay();
+  if (tab === 'game') return renderGame();
+  renderShare();
+}
+
+function renderDay() {
+  const key = 'day:' + date, e = load(key), g = load('game');
+  const now = new Date(), hm = now.getHours() * 100 + now.getMinutes();
+  const isToday = date === iso(now);
+  // "now" = latest slot whose time has passed (evening card after 21:00).
+  let nowId = isToday ? [...DAY].reverse().find(([id]) => /^\d+$/.test(id) && +id <= hm)?.[0] : null;
+  if (isToday && hm >= 2100) nowId = 'levers';
+  const deep = new URLSearchParams(location.search).get('q');
+  if (deep && isToday) nowId = deep;
+
+  const mission = g.year || g.month ? `<div class="mission" onclick="document.querySelector('[data-tab=game]').click()">
+      ${g.year ? `<small>Mission · 1 year</small><p>${esc(short(g.year, 120))}</p>` : ''}
+      ${g.month ? `<small>Boss fight · this month</small><p>${esc(short(g.month, 120))}</p>` : ''}
+    </div>` : `<div class="warn" onclick="document.querySelector('[data-tab=game]').click()">Set up your Game first: tap here. Do it once, then review monthly.</div>`;
+
+  $('#main').innerHTML = mission + DAY.map(([id, time, q]) => {
+    const prev = lastAnswer(id, date);
+    return `<div class="card ${id === nowId ? 'now' : ''} ${e[id]?.trim() ? 'done' : ''}" id="c${id}">
+      <div class="head"><span class="chip">${time}</span>${id === nowId ? '<span class="tag" style="color:var(--accent)">Now</span>' : ''}</div>
+      <p class="q">${q}</p>
+      <textarea id="f${id}" placeholder="Write honestly…"></textarea>
+      ${prev ? `<div class="prev"><span><b>${nice(prev[0])}:</b> ${esc(short(prev[1]))}</span><button data-use="${id}">Use</button></div>` : ''}
+    </div>`;
+  }).join('');
+
+  DAY.forEach(([id]) => {
+    const t = $('#f' + id);
+    t.value = e[id] || ''; grow(t);
+    t.oninput = () => { const d = load(key); d[id] = t.value; save(key, d); grow(t); $('#c' + id).classList.toggle('done', !!t.value.trim()); header(); flash(); };
+  });
+  document.querySelectorAll('[data-use]').forEach(b => b.onclick = () => {
+    const id = b.dataset.use, t = $('#f' + id), [, v] = lastAnswer(id, date);
+    t.value = t.value.trim() ? t.value + '\n' + v : v; t.oninput(); t.focus();
+  });
+  if (nowId && $('#c' + nowId)) $('#c' + nowId).scrollIntoView({ block: 'center' });
+}
+
+function renderGame() {
+  const g = load('game'), at = load('game:at');
+  const oldest = Math.min(...GAME.map(([id]) => at[id] || Infinity));
+  const stale = oldest !== Infinity && Date.now() - oldest > 30 * 864e5;
+  $('#main').innerHTML =
+    `<div class="${stale ? 'warn' : 'sub'}" style="${stale ? '' : 'margin:4px 0 12px'}">${stale
+      ? 'Over 30 days since some of this changed. Review it: is the boss fight beaten? Is the next one set?'
+      : 'Set once. Review at the start of each month, or when the 1-month project ends.'}</div>` +
+    GAME.map(([id, title, role, hint]) => `<div class="card">
+      <div class="head"><span class="chip">${role}</span><span class="tag">${at[id] ? 'Updated ' + nice(iso(new Date(at[id]))) : ''}</span></div>
+      <p class="q">${title}</p><p class="sub">${hint}</p>
+      <textarea id="g${id}" placeholder="…"></textarea></div>`).join('');
+  GAME.forEach(([id]) => {
+    const t = $('#g' + id);
+    t.value = g[id] || ''; grow(t);
+    t.oninput = () => { const d = load('game'), a = load('game:at'); d[id] = t.value; a[id] = Date.now(); save('game', d); save('game:at', a); grow(t); flash(); };
+  });
+}
+
+function renderShare() {
+  $('#main').innerHTML = `
+    <div class="card"><p class="q">Send to Claude</p><p class="sub">Markdown with your Game sheet plus the days you pick.</p>
+      <div class="btns">
+        <button class="btn" onclick="exp(1)">Today<small>Just today's answers</small></button>
+        <button class="btn" onclick="exp(7)">Last 7 days<small>Best for a weekly review</small></button>
+        <button class="btn ghost" onclick="exp(0)">Everything<small>Full history, also your backup</small></button>
+      </div></div>
+    <div class="card"><p class="q">Reminders</p><p class="sub">Six daily calendar events with alerts. Tapping one opens that question. Import once.</p>
+      <div class="btns"><button class="btn ghost" onclick="ics()">Download reminders (.ics)</button></div></div>`;
+}
+
+function md(days) {
+  let out = `# Daylog export (${iso(new Date())})\n\n## Game\n\n`;
+  const g = load('game');
+  GAME.forEach(([id, title]) => out += `### ${title}\n${g[id]?.trim() || '_empty_'}\n\n`);
+  days.forEach(d => {
+    const e = load('day:' + d);
+    if (!DAY.some(([id]) => e[id]?.trim())) return;
+    out += `## ${d}\n\n`;
+    DAY.forEach(([id, time, q]) => e[id]?.trim() && (out += `**${time}: ${q}**\n${e[id].trim()}\n\n`));
+  });
+  return out;
+}
+
+function exp(n) {
+  const all = Object.keys(localStorage).filter(k => k.startsWith('day:')).map(k => k.slice(4)).sort();
+  const t = iso(new Date());
+  const days = n === 1 ? [t] : n === 0 ? all : all.filter(d => d > shift(t, -7));
+  send(`daylog-${n === 1 ? t : (n === 7 ? 'week-' : 'all-') + t}.md`, md(days), 'text/markdown');
+}
+
+function ics() {
+  const d = iso(new Date()).replace(/-/g, ''), base = location.origin + location.pathname;
+  const ev = DAY.filter(([id]) => /^\d+$/.test(id)).map(([id, , q]) => [
+    'BEGIN:VEVENT', `UID:daylog-${id}@daylog`, `DTSTAMP:${d}T000000Z`, `DTSTART:${d}T${id}00`, 'DURATION:PT5M',
+    'RRULE:FREQ=DAILY', `SUMMARY:${q.replace(/[,;]/g, '\\$&')}`, `URL:${base}?q=${id}`, `DESCRIPTION:${base}?q=${id}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Daylog', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT']).flat();
+  send('daylog-reminders.ics', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//daylog//EN', ...ev, 'END:VCALENDAR'].join('\r\n'), 'text/calendar');
+}
+
+async function send(name, text, type) {
+  const file = new File([text], name, { type });
+  if (navigator.canShare?.({ files: [file] })) { // Android share sheet
+    try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name; a.click();
+}
+
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
