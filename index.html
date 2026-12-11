@@ -49,6 +49,13 @@
   nav button{flex:1;background:none;border:0;color:var(--mute);font:inherit;font-size:12px;padding:6px;border-radius:12px}
   nav button svg{display:block;margin:0 auto 2px;width:22px;height:22px}
   nav button.on{color:var(--text);background:#ffffff0d}
+  .prose h2{font-size:18px;margin:0 0 6px}
+  .prose p,.prose li{color:#c9d4e6;margin:0 0 8px}
+  .prose ul{padding-left:18px;margin:0 0 8px}
+  .prose .src{font-size:12px;color:var(--mute)}
+  .prose .weak{border-left:3px solid var(--accent);padding-left:10px}
+  .prose a{color:var(--blue)}
+  .quote{font-size:17px;font-weight:600;color:var(--text);margin:4px 0 10px}
   .saved{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#0d1526;border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:12px;color:var(--good);opacity:0;transition:opacity .3s;z-index:9;pointer-events:none}
   .saved.show{opacity:1}
 </style>
@@ -69,6 +76,8 @@
 <nav>
   <button data-tab="day" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Today</button>
   <button data-tab="game"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>Game</button>
+  <button data-tab="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 5v16"/><path d="M9 7h6M9 11h6"/></svg>Learn</button>
+  <button data-tab="why"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0112 6a5.5 5.5 0 019.5 6c-2.5 4.5-9.5 9-9.5 9z"/></svg>Why</button>
   <button data-tab="out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 15v4a2 2 0 002 2h10a2 2 0 002-2v-4"/></svg>Share</button>
 </nav>
 <script>
@@ -144,6 +153,8 @@ function render() {
   header();
   if (tab === 'day') return renderDay();
   if (tab === 'game') return renderGame();
+  if (tab === 'learn') return renderLearn();
+  if (tab === 'why') return renderWhy();
   renderShare();
 }
 
@@ -162,7 +173,11 @@ function renderDay() {
       ${g.month ? `<small>Boss fight · this month</small><p>${esc(short(g.month, 120))}</p>` : ''}
     </div>` : `<div class="warn" onclick="document.querySelector('[data-tab=game]').click()">Set up your Game first: tap here. Do it once, then review monthly.</div>`;
 
-  $('#main').innerHTML = mission + DAY.map(([id, time, q]) => {
+  const filled = d => Object.values(load('day:' + d)).some(v => v?.trim());
+  const slipped = isToday && !filled(date) && !filled(shift(date, -1)) && filled(shift(date, -2));
+  const nudge = slipped ? `<div class="warn">You missed yesterday. Never miss twice: answer just the 21:00 question today, one line.</div>` : '';
+
+  $('#main').innerHTML = nudge + mission + DAY.map(([id, time, q]) => {
     const prev = lastAnswer(id, date);
     return `<div class="card ${id === nowId ? 'now' : ''} ${e[id]?.trim() ? 'done' : ''}" id="c${id}">
       <div class="head"><span class="chip">${time}</span>${id === nowId ? '<span class="tag" style="color:var(--accent)">Now</span>' : ''}</div>
@@ -203,6 +218,71 @@ function renderGame() {
   });
 }
 
+// Learn: the ideas behind each part of the app, in my own words, with the research each one leans on.
+// The source article is not reproduced here (copyright); it is linked instead.
+const LEARN = [
+  ['Every behavior is serving some goal',
+   `<p>The article's core claim: you are always pursuing a goal, often an unconscious one. Procrastinating can be protecting yourself from judgment. Staying in a job can be buying safety. Your actions show your real goals better than your words do.</p>
+    <p>Psychology backs the gap between intention and action. Across many studies, what people say they intend explains only about a quarter of what they actually do. That's why the 13:30 question asks what someone filming you would conclude, not what you meant.</p>`,
+   'Sheeran (2002), intention-behavior gap meta-analysis. Carver &amp; Scheier, control theory of self-regulation.'],
+  ['Identity drives behavior more than discipline does',
+   `<p>People act in ways that fit who they think they are, and they resist actions that clash with it. When a goal feels "like me," effort feels natural. When it feels "not like me," every step costs willpower.</p>
+    <p>That's why the Game tab asks for an identity ("I am the type of person who...") and the 19:30 question asks what you did to protect your identity. You're catching the old self-image in action.</p>`,
+   'Oyserman, identity-based motivation. Festinger, cognitive dissonance. Swann, self-verification.'],
+  ['Anti-vision plus vision works better than vision alone',
+   `<p>This is the best-supported part of the method. Daydreaming only about the good future tends to <i>lower</i> effort: the brain partly treats the fantasy as already achieved. Holding the good future next to the obstacles of your present reality raises effort and follow-through.</p>
+    <p>The anti-vision is the reality side of that contrast, made vivid. The vision is the pull. You need both.</p>`,
+   'Oettingen, mental contrasting and WOOP; positive fantasies and reduced energy (Kappes &amp; Oettingen, 2011).'],
+  ['The timed questions break autopilot',
+   `<p>Most of your day runs on habits triggered by context: time, place, phone in hand. Habits don't consult your goals. A prompt at a random-feeling time interrupts the automatic loop long enough for you to see it.</p>
+    <p>Asking people questions at set moments through the day is a real research method. It catches what people do and feel in the moment, which memory at the end of the day distorts.</p>`,
+   'Wood &amp; Neal (2007), habits and context cues. Csikszentmihalyi &amp; Larson, experience sampling method.'],
+  ['Logging closes the feedback loop',
+   `<p>Cybernetics describes steering: have a goal, act, sense where you are, compare, correct. Without the sensing step you can't steer. You just drift and call it bad luck.</p>
+    <p>This app is the sensing step. A large meta-analysis found that monitoring your progress improves goal attainment, and the effect is stronger when progress is written down or shared. That's the Share tab: write it, then send it to someone (me) for the comparison step.</p>`,
+   'Wiener, cybernetics. Miller, Galanter &amp; Pribram, TOTE loop. Harkin et al. (2016), monitoring goal progress meta-analysis.'],
+  ['Nested goals: year, month, day',
+   `<p>Distant goals alone motivate poorly: the payoff is too far away to feel. Near-term subgoals that ladder up to them work better. They give frequent wins and fast feedback.</p>
+    <p>Timeblocking specific actions ("at 7am I read 20 pages") is an implementation intention: an if-then plan. Across studies these have a medium-to-large effect on actually doing the thing.</p>`,
+   'Bandura &amp; Schunk (1981), proximal goals. Gollwitzer &amp; Sheeran (2006), implementation intentions meta-analysis. Locke &amp; Latham, goal-setting theory.'],
+  ['Why the game framing helps',
+   `<p>Flow, the absorbed state where hours pass fast, shows up when goals are clear, feedback is immediate and challenge matches skill. Games are built to deliver all three. Mapping your life onto mission, boss fight and quests borrows that structure.</p>`,
+   'Csikszentmihalyi, flow research.'],
+];
+const WEAK = `<p><b>Where the evidence is thin.</b> The ego-development stages are a real research model (Loevinger), but placing yourself on it from an article is guesswork, and the stage model doesn't promise you can move stages quickly. "Change your life in one day" is motivation, not a tested claim. Real change shows up over weeks of logs, not one day of insight. Treat the article as a good prompt set, and treat your logs as the evidence.</p>`;
+
+function renderLearn() {
+  $('#main').innerHTML = `<div class="sub" style="margin:4px 0 12px">How the method works and why. The full article is at <a href="https://letters.thedankoe.com/" target="_blank" rel="noopener" style="color:var(--blue)">letters.thedankoe.com</a>.</div>` +
+    LEARN.map(([h, body, src], i) => `<div class="card prose"><div class="head"><span class="chip">${i + 1}</span></div><h2>${h}</h2>${body}<p class="src">Research: ${src}</p></div>`).join('') +
+    `<div class="card prose weak">${WEAK}</div>`;
+}
+
+// Why: your own reasons at the top, then what to do the day you slack.
+function renderWhy() {
+  const g = load('game'), w = load('why');
+  const yours = [['anti', 'What I refuse to become'], ['vision', 'What I am building']].filter(([id]) => g[id]?.trim());
+  $('#main').innerHTML =
+    (yours.length ? `<div class="mission">${yours.map(([id, l]) => `<small>${l}</small><p>${esc(g[id].trim())}</p>`).join('')}</div>`
+      : `<div class="warn" onclick="document.querySelector('[data-tab=game]').click()">Fill in Anti-vision and Vision in the Game tab and they'll show here, for the days you want to quit.</div>`) +
+    `<div class="card"><div class="head"><span class="chip">Mine</span></div><p class="q">Why I'm doing this</p><p class="sub">In your own words. Read it when you want to skip.</p><textarea id="wreasons" placeholder="Because…"></textarea></div>
+    <div class="card prose"><h2>Why stick with it</h2><ul>
+      <li><b>The value is in the trend, not the day.</b> One day of answers is noise. Four weeks shows what you keep avoiding, and you can't see that without the log.</li>
+      <li><b>Your answers are evidence against your excuses.</b> The "last time" line under each question shows when you're writing the same avoidance every day.</li>
+      <li><b>Skipping is also a goal being served.</b> By the article's own logic, quitting the log protects something. Ask what.</li>
+      <li><b>Weekly review is where it pays.</b> Share the last 7 days with Claude every Sunday and get the patterns you're too close to see.</li>
+    </ul></div>
+    <div class="card prose"><h2>When you slack</h2><ul>
+      <li><b>Never miss twice.</b> One missed day is a slip. Two in a row is the start of a new habit: not logging.</li>
+      <li><b>A slip isn't a relapse.</b> Treating one miss as "I've failed, so why bother" is the most common way people quit. Researchers call it the abstinence violation effect. Expect misses, and plan the restart instead.</li>
+      <li><b>Restart with the minimum.</b> Answer only the 21:00 question, one line. That counts.</li>
+      <li><b>Log the miss itself.</b> In 11:00, write what you were avoiding by not logging. That's the most useful entry of the week.</li>
+      <li><b>Shrink, don't stop.</b> If six questions is too much this week, answer two. Keep the chain alive.</li>
+    </ul><p class="src">Research: Marlatt, abstinence violation effect. Lally et al. (2010), missing one day did not hurt habit formation.</p></div>`;
+  const t = $('#wreasons');
+  t.value = w.reasons || ''; grow(t);
+  t.oninput = () => { save('why', { reasons: t.value }); grow(t); flash(); };
+}
+
 function renderShare() {
   $('#main').innerHTML = `
     <div class="card"><p class="q">Send to Claude</p><p class="sub">Markdown with your Game sheet plus the days you pick.</p>
@@ -219,6 +299,8 @@ function md(days) {
   let out = `# Daylog export (${iso(new Date())})\n\n## Game\n\n`;
   const g = load('game');
   GAME.forEach(([id, title]) => out += `### ${title}\n${g[id]?.trim() || '_empty_'}\n\n`);
+  const why = load('why').reasons?.trim();
+  if (why) out += `### Why I'm doing this\n${why}\n\n`;
   days.forEach(d => {
     const e = load('day:' + d);
     if (!DAY.some(([id]) => e[id]?.trim())) return;
@@ -254,7 +336,12 @@ async function send(name, text, type) {
 }
 
 render();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) {
+  // A phone still running an older version reloads once when the new one takes over.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => hadController && location.reload());
+  navigator.serviceWorker.register('sw.js').then(r => r.update());
+}
 </script>
 </body>
 </html>
